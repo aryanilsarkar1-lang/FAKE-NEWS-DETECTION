@@ -1,218 +1,268 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[codz]
-*$py.class
+!pip install PyPDF2
 
-# C extensions
-*.so
+import pandas as pd
+from google.colab import files
+import PyPDF2
+import re
 
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import PassiveAggressiveClassifier
+from sklearn.metrics import accuracy_score
 
-# PyInstaller
-#   Usually these files are written by a python script from a template
-#   before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
 
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
 
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py.cover
-.hypothesis/
-.pytest_cache/
-cover/
+# ============================================================
+# FAKE NEWS DETECTION USING MACHINE LEARNING
+# TF-IDF + PASSIVE AGGRESSIVE CLASSIFIER
+# ============================================================
 
-# Translations
-*.mo
-*.pot
 
-# Django stuff:
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
+# ------------------------------------------------------------
+# 1. UPLOAD TRAINING DATASET
+# ------------------------------------------------------------
 
-# Flask stuff:
-instance/
-.webassets-cache
+print("Upload Training Dataset (CSV or XLSX)")
+uploaded = files.upload()
 
-# Scrapy stuff:
-.scrapy
+training_file = None
+file_type = None
 
-# Sphinx documentation
-docs/_build/
+for file in uploaded.keys():
+    if file.endswith(".csv"):
+        training_file = file
+        file_type = "csv"
+        break
 
-# PyBuilder
-.pybuilder/
-target/
+    elif file.endswith(".xlsx"):
+        training_file = file
+        file_type = "xlsx"
+        break
 
-# Jupyter Notebook
-.ipynb_checkpoints
+if training_file is None:
+    raise Exception("No CSV or XLSX file uploaded for training.")
 
-# IPython
-profile_default/
-ipython_config.py
 
-# pyenv
-#   For a library or package, you might want to ignore these files since the code is
-#   intended to run in multiple environments; otherwise, check them in:
-# .python-version
+# ------------------------------------------------------------
+# 2. LOAD DATASET
+# ------------------------------------------------------------
 
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-# Pipfile.lock
+if file_type == "csv":
+    df = pd.read_csv(training_file)
 
-# UV
-#   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-# uv.lock
+elif file_type == "xlsx":
+    df = pd.read_excel(training_file)
 
-# poetry
-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
-# poetry.lock
-# poetry.toml
 
-# pdm
-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
-#   pdm recommends including project-wide configuration in pdm.toml, but excluding .pdm-python.
-#   https://pdm-project.org/en/latest/usage/project/#working-with-version-control
-# pdm.lock
-# pdm.toml
-.pdm-python
-.pdm-build/
+# Keep required columns and clean the dataset
+df = df[['text', 'label']].dropna()
+df = df.drop_duplicates()
 
-# pixi
-#   Similar to Pipfile.lock, it is generally recommended to include pixi.lock in version control.
-# pixi.lock
-#   Pixi creates a virtual environment in the .pixi directory, just like venv module creates one
-#   in the .venv directory. It is recommended not to include this directory in version control.
-.pixi
+print("\nDataset Summary:")
+print(df['label'].value_counts().to_dict())
 
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
-__pypackages__/
 
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
+# ------------------------------------------------------------
+# 3. SPLIT DATASET
+# ------------------------------------------------------------
 
-# Redis
-*.rdb
-*.aof
-*.pid
+X_train, X_test, y_train, y_test = train_test_split(
+    df['text'],
+    df['label'],
+    test_size=0.2,
+    random_state=42
+)
 
-# RabbitMQ
-mnesia/
-rabbitmq/
-rabbitmq-data/
 
-# ActiveMQ
-activemq-data/
+# ------------------------------------------------------------
+# 4. TF-IDF FEATURE EXTRACTION
+# ------------------------------------------------------------
 
-# SageMath parsed files
-*.sage.py
+vectorizer = TfidfVectorizer(
+    stop_words='english',
+    max_df=0.7
+)
 
-# Environments
-.env
-.envrc
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
+X_train_tfidf = vectorizer.fit_transform(X_train)
+X_test_tfidf = vectorizer.transform(X_test)
 
-# Spyder project settings
-.spyderproject
-.spyproject
 
-# Rope project settings
-.ropeproject
+# ------------------------------------------------------------
+# 5. TRAIN MACHINE LEARNING MODEL
+# ------------------------------------------------------------
 
-# mkdocs documentation
-/site
+model = PassiveAggressiveClassifier(max_iter=100)
 
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
+model.fit(X_train_tfidf, y_train)
 
-# Pyre type checker
-.pyre/
 
-# pytype static type analyzer
-.pytype/
+# ------------------------------------------------------------
+# 6. MODEL EVALUATION
+# ------------------------------------------------------------
 
-# Cython debug symbols
-cython_debug/
+predictions = model.predict(X_test_tfidf)
 
-# PyCharm
-#   JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#   be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#   and can be added to the global gitignore or merged into this file.  For a more nuclear
-#   option (not recommended) you can uncomment the following to ignore the entire idea folder.
-# .idea/
+accuracy = accuracy_score(
+    y_test,
+    predictions
+)
 
-# Abstra
-#   Abstra is an AI-powered process automation framework.
-#   Ignore directories containing user credentials, local state, and settings.
-#   Learn more at https://abstra.io/docs
-.abstra/
+print("\nModel Accuracy:",
+      round(accuracy * 100, 2),
+      "%")
 
-# Visual Studio Code
-#   Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
-#   that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#   and can be added to the global gitignore or merged into this file. However, if you prefer, 
-#   you could uncomment the following to ignore the entire vscode folder
-# .vscode/
-# Temporary file for partial code execution
-tempCodeRunnerFile.py
 
-# Ruff stuff:
-.ruff_cache/
+# ------------------------------------------------------------
+# 7. UPLOAD NEWS FILE FOR PREDICTION
+# ------------------------------------------------------------
 
-# PyPI configuration file
-.pypirc
+print("\nUpload News File (PDF, TXT, CSV, or XLSX)")
+uploaded_pred = files.upload()
 
-# Marimo
-marimo/_static/
-marimo/_lsp/
-__marimo__/
+pred_file = list(uploaded_pred.keys())[0]
 
-# Streamlit
-.streamlit/secrets.toml
+news_content = []
+
+
+# ------------------------------------------------------------
+# 8. EXTRACT NEWS CONTENT
+# ------------------------------------------------------------
+
+if pred_file.endswith(".pdf"):
+
+    with open(pred_file, "rb") as f:
+
+        reader = PyPDF2.PdfReader(f)
+
+        full_text = ""
+
+        for page in reader.pages:
+
+            txt = page.extract_text()
+
+            if txt:
+                full_text += txt + "\n"
+
+        news_content = re.split(
+            r'\n\s*\n',
+            full_text
+        )
+
+
+elif pred_file.endswith(".txt"):
+
+    with open(
+        pred_file,
+        "r",
+        encoding="utf-8"
+    ) as f:
+
+        news_content = re.split(
+            r'\n\s*\n',
+            f.read()
+        )
+
+
+elif pred_file.endswith(".csv"):
+
+    temp_df = pd.read_csv(pred_file)
+
+    if 'text' in temp_df.columns:
+        news_content = temp_df['text'].astype(str).tolist()
+
+    else:
+        news_content = (
+            temp_df.iloc[:, 0]
+            .astype(str)
+            .tolist()
+        )
+
+
+elif pred_file.endswith(".xlsx"):
+
+    temp_df = pd.read_excel(pred_file)
+
+    if 'text' in temp_df.columns:
+        news_content = temp_df['text'].astype(str).tolist()
+
+    else:
+        news_content = (
+            temp_df.iloc[:, 0]
+            .astype(str)
+            .tolist()
+        )
+
+
+else:
+
+    raise Exception(
+        "Unsupported file format. "
+        "Please upload PDF, TXT, CSV, or XLSX."
+    )
+
+
+# ------------------------------------------------------------
+# 9. FILTER ARTICLES
+# ------------------------------------------------------------
+
+articles = [
+    a.strip()
+    for a in news_content
+    if len(a.strip()) > 30
+]
+
+
+# ------------------------------------------------------------
+# 10. PREDICT NEWS
+# ------------------------------------------------------------
+
+real_count = 0
+fake_count = 0
+
+print("\n================ RESULTS ================\n")
+
+
+for i, article in enumerate(articles, 1):
+
+    vector = vectorizer.transform([article])
+
+    result = model.predict(vector)[0]
+
+    if str(result).upper() == "REAL":
+        real_count += 1
+
+    else:
+        fake_count += 1
+
+    print(
+        f"News {i} | Prediction: {result}"
+    )
+
+    print(
+        f"Content: {article[:150]}..."
+    )
+
+    print("-" * 40)
+
+
+# ------------------------------------------------------------
+# 11. FINAL REPORT
+# ------------------------------------------------------------
+
+print("\n============== FINAL REPORT ==============\n")
+
+print(
+    f"Total Articles: {len(articles)}"
+)
+
+print(
+    f"Real Articles: {real_count}"
+)
+
+print(
+    f"Fake Articles: {fake_count}"
+)
+
+print("\n==========================================")
+print("Fake News Detection Completed!")
+print("==========================================")
